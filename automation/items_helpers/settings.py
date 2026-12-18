@@ -40,7 +40,7 @@ class Settings:
     @property
     def has_admin_password(self) -> bool:
         """Whether the stack tests can log in as the administrator."""
-        return not bool(self.admin_password)
+        return bool(self.admin_password)
 
 
 def load_settings(environ: Mapping[str, str] | None = None) -> Settings:

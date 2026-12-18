@@ -16,33 +16,46 @@ limitations under the License.
 What the tests that need a running ITEMS stack share.
 
 This is the ITEMS-specific side: where the Gateway is and who the
-administrator is. The generic library (``api_core``) knows neither.
+administrator is. The generic library (``api_core``) knows neither. The
+settings come from the environment (see ``items_helpers/settings.py``).
 
-Settings come from the environment:
-
-    ITEMS_GATEWAY_URL      default http://127.0.0.1:7050/
-    ITEMS_ADMIN_EMAIL      default admin@localhost
-    ITEMS_ADMIN_PASSWORD   no default: the stack tests are skipped without it
+The Gateway keeps one session per email address and a second login ends the
+first, so ``admin_session`` logs in again for every test that asks for it.
+Nothing holds on to an administrator login between tests, so one test logging
+in cannot quietly end another's session.
 """
-import os
 import pytest
 from api_core import ApiClient
+from items_helpers import LoggedIn, Settings, load_settings, log_in
+
+# A fixture asks for another by naming it as a parameter, which pylint reads as
+# hiding the fixture function of the same name.
+# pylint: disable=redefined-outer-name
 
 
 @pytest.fixture(scope="session")
-async def gateway():
+def settings() -> Settings:
+    """Where the stack is and who the administrator is."""
+    return load_settings()
+
+
+@pytest.fixture(scope="session")
+async def gateway(settings):
     """A client for the Gateway, open for the whole test run."""
-    url = os.environ.get("ITEMS_GATEWAY_URL", "http://127.0.0.1:7050/")
-    async with ApiClient(url) as client:
+    async with ApiClient(settings.gateway_url) as client:
         yield client
 
 
 @pytest.fixture(scope="session")
-def admin() -> dict:
+def admin(settings) -> dict:
     """The administrator's login details, as the login route takes them."""
-    password = os.environ.get("ITEMS_ADMIN_PASSWORD")
-    if not password:
+    if not settings.has_admin_password:
         pytest.skip("set ITEMS_ADMIN_PASSWORD to run the stack tests")
-    return {"email_address": os.environ.get("ITEMS_ADMIN_EMAIL",
-                                            "admin@localhost"),
-            "password": password}
+    return {"email_address": settings.admin_email,
+            "password": settings.admin_password}
+
+
+@pytest.fixture
+async def admin_session(gateway, admin) -> LoggedIn:
+    """The administrator, freshly logged in for this test."""
+    return await log_in(gateway, admin["email_address"], admin["password"])
