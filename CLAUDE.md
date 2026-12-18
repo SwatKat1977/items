@@ -80,6 +80,13 @@ prove each service alone, these prove the services work together.
 - `automation/api_core` is a small **generic** library (send a request, check
   the reply). It **never imports from `items`**; neither do the tests, which
   are black-box and use literal URLs and bodies.
+- `automation/items_helpers` is the ITEMS-specific layer between them: settings
+  read from the environment, logging in, and (as they are added) builders for
+  projects, roles, users and sections. It is black-box too.
+- The Gateway keeps **one session per email address**, and logging in again
+  ends the earlier one. So a test logs in for itself (the `admin_session`
+  fixture does this for every test that asks) instead of sharing a login that
+  another test could end.
 - Tests and fixtures are `async def` under `pytest-asyncio`. Tests that need a
   stack are marked `stack` and left out of a plain run; run them with
   `pytest -m stack` and `ITEMS_ADMIN_PASSWORD` set. Full instructions are in
