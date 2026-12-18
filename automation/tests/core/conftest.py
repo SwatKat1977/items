@@ -25,6 +25,10 @@ from aiohttp import web
 from aiohttp.test_utils import TestServer
 from api_core import ApiClient
 
+# A fixture asks for another by naming it as a parameter, which pylint reads as
+# hiding the fixture function of the same name.
+# pylint: disable=redefined-outer-name
+
 
 async def _echo(request: web.Request) -> web.Response:
     body = await request.json() if request.can_read_body else None

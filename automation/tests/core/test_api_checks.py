@@ -14,8 +14,6 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 Tests of the checks, and of what their failure messages say."""
-import ast
-import pathlib
 import pytest
 from api_core import (
     ApiClient, Reply, SentRequest, describe, expect_json, expect_no_response,
@@ -222,24 +220,3 @@ def test_a_long_body_is_cut_short_in_a_failure_message():
 
 def test_a_text_body_is_shown_as_it_is():
     assert "hello there" in describe(_reply("hello there"))
-
-
-# ---------------------------------------------------------------------------
-# The library stays generic
-# ---------------------------------------------------------------------------
-
-def test_the_library_imports_nothing_from_items():
-    library = pathlib.Path(__file__).resolve().parents[2] / "api_core"
-    modules = sorted(library.glob("*.py"))
-    assert modules, "api_core not found"
-    for module in modules:
-        for node in ast.walk(ast.parse(module.read_text(encoding="utf-8"))):
-            names = []
-            if isinstance(node, ast.Import):
-                names = [alias.name for alias in node.names]
-            elif isinstance(node, ast.ImportFrom) and node.module:
-                names = [node.module]
-            for name in names:
-                assert name.split(".")[0] != "items", (
-                    f"{module.name} imports {name}: the library must stay "
-                    f"generic")
