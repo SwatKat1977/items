@@ -81,8 +81,10 @@ prove each service alone, these prove the services work together.
   the reply). It **never imports from `items`**; neither do the tests, which
   are black-box and use literal URLs and bodies.
 - `automation/items_helpers` is the ITEMS-specific layer between them: settings
-  read from the environment, logging in, and (as they are added) builders for
-  projects, roles, users and sections. It is black-box too.
+  read from the environment, logging in, and builders that make test data
+  (projects, roles, users, memberships; sections and test cases follow). Each
+  builder makes uniquely named data, so a test never depends on another test or
+  on a clean database. It is black-box too.
 - The Gateway keeps **one session per email address**, and logging in again
   ends the earlier one. So a test logs in for itself (the `admin_session`
   fixture does this for every test that asks) instead of sharing a login that

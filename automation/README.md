@@ -10,7 +10,7 @@ on its own, these prove the services work *together*.
 | Path | What |
 |---|---|
 | `api_core/` | A small, **generic** library: send a request, check the reply. It knows nothing about ITEMS and **never imports from `items`**. |
-| `items_helpers/` | The ITEMS-specific layer between the library and the tests: settings from the environment, logging in and what to send afterwards (more builders follow). Black-box too: it sends literal URLs and bodies and **never imports from `items`**. |
+| `items_helpers/` | The ITEMS-specific layer between the library and the tests: settings from the environment, logging in, and builders that make test data (projects, roles, users, membership; sections and test cases follow). Black-box too: it sends literal URLs and bodies and **never imports from `items`**. |
 | `tests/core/` | Tests of `api_core` itself. They run against a tiny local server, so they need no ITEMS stack. |
 | `tests/helpers/` | Tests of `items_helpers`. They run against a tiny pretend Gateway, so they need no ITEMS stack either. |
 | `tests/stack/` | Tests that need a running stack (marked `stack`). This is where the ITEMS tests live: what each route should do. Its `conftest.py` provides the fixtures below. |
@@ -80,6 +80,43 @@ from items_helpers import log_in
 person = await log_in(gateway, "someone@example.com", "their-password")
 await gateway.get("web/projects", headers=person.headers)
 ```
+
+### Making test data
+
+The builders in `items_helpers` make what a test needs through the Gateway, as
+the administrator. Each one makes its own uniquely named data, so no test
+depends on another or on a clean database, and each checks that the Gateway did
+what was asked.
+
+```python
+from api_core import expect_status
+from items_helpers import create_member, create_project, create_role, log_in_as
+
+async def test_a_reader_cannot_add_a_section(gateway, admin_session):
+    project = await create_project(gateway, admin_session)
+    role = await create_role(gateway, admin_session, read=True)
+    reader = await create_member(gateway, admin_session, project, role)
+    as_reader = await log_in_as(gateway, reader)
+
+    reply = await gateway.post(f"web/{project.id}/folders",
+                               headers=as_reader.headers,
+                               json={"parent_id": None, "name": "A"})
+    expect_status(reply, 403)
+```
+
+| Builder | Makes |
+|---|---|
+| `create_project(gateway, admin)` | A project. The Gateway answers with no id, so it is found again by its (unique) name. |
+| `create_role(gateway, admin, read=, add_modify=, delete=)` | A role with those Test Cases permissions. The Gateway refuses delete without read. |
+| `create_user(gateway, admin)` | A user, in no project yet. |
+| `add_member(gateway, admin, user, project, role=None)` | A membership, with a role or without one. |
+| `create_member(gateway, admin, project, role=None)` | A user who is a member, in one line. |
+| `log_in_as(gateway, user)` | The user logged in, ready to send as. |
+
+Pass `name=` to choose a name, but a fixed name works **once**: the next run
+meets the first run's data. Leave it out unless the name is the point.
+Nothing is cleaned up afterwards: a test database is for testing, and a
+throwaway stack is simply thrown away.
 
 **One session per person.** The Gateway keeps one session per email address,
 and logging in again ends the earlier one. That is why `admin_session` logs in

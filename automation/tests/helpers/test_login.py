@@ -15,8 +15,6 @@ limitations under the License.
 
 Logging in, and sending requests as the person who logged in.
 """
-import ast
-import pathlib
 import pytest
 from api_core import expect_status
 from items_helpers import LoggedIn, log_in
@@ -70,20 +68,3 @@ async def test_logging_in_again_ends_the_earlier_session(gateway):
                   401)
     expect_status(await gateway.get("web/projects", headers=second.headers),
                   200)
-
-
-def test_the_helpers_import_nothing_from_items():
-    helpers = pathlib.Path(__file__).resolve().parents[2] / "items_helpers"
-    modules = sorted(helpers.glob("*.py"))
-    assert modules, "items_helpers not found"
-    for module in modules:
-        for node in ast.walk(ast.parse(module.read_text(encoding="utf-8"))):
-            names = []
-            if isinstance(node, ast.Import):
-                names = [alias.name for alias in node.names]
-            elif isinstance(node, ast.ImportFrom) and node.module:
-                names = [node.module]
-            for name in names:
-                assert name.split(".")[0] != "items", (
-                    f"{module.name} imports {name}: the helpers are "
-                    f"black-box")

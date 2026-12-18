@@ -15,12 +15,19 @@ limitations under the License.
 
 The ITEMS-specific layer between the generic ``api_core`` and the tests.
 
-It knows how ITEMS works (where the Gateway is, how to log in, and later how
-to build a project, a role or a user) so that tests stay short. Like the
+It knows how ITEMS works (where the Gateway is, how to log in, how to build a
+project, a role or a user) so that tests stay short. Like the
 tests, it is black-box: it sends literal URLs and bodies and never imports
 anything from ``items``.
 """
+from .builders import (
+    Project, Role, User, add_member, create_member, create_project,
+    create_role, create_user, log_in_as)
 from .login import LoggedIn, log_in
+from .names import unique_email, unique_name, unique_password
 from .settings import Settings, load_settings
 
-__all__ = ["LoggedIn", "Settings", "load_settings", "log_in"]
+__all__ = ["LoggedIn", "Project", "Role", "Settings", "User", "add_member",
+           "create_member", "create_project", "create_role", "create_user",
+           "load_settings", "log_in", "log_in_as", "unique_email",
+           "unique_name", "unique_password"]

@@ -15,26 +15,47 @@ limitations under the License.
 
 A tiny pretend Gateway, so the helpers can be tested without a stack.
 
-It does only what the helpers rely on: ``POST /web/sessions`` takes an email
-address and password and returns a token, and a request is accepted only with
-the matching ``X-Items-User`` and ``X-Items-Token`` headers. Like the real
-Gateway, logging in again replaces the earlier token.
+It does only what the helpers rely on:
+
+* ``POST /web/sessions`` takes an email address and password and returns a
+  token. Like the real Gateway, logging in again replaces the earlier token.
+* Every other request is accepted only with the matching ``X-Items-User`` and
+  ``X-Items-Token`` headers.
+* ``POST /web/projects`` creates a project and, like the real one, answers
+  only ``{"status": 1}`` (no id). Names must be unique. ``GET /web/projects``
+  lists them.
+
+The builders that talk to Identity (roles, users, membership) are checked
+against a real stack instead: a pretend Identity would only repeat what the
+builders already say.
 """
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 from api_core import ApiClient
+from items_helpers import LoggedIn, log_in
 
 EMAIL = "someone@example.com"
 PASSWORD = "the-right-password"
 
+# A fixture asks for another by naming it as a parameter, which pylint reads as
+# hiding the fixture function of the same name.
+# pylint: disable=redefined-outer-name
 
-class _Sessions:
-    """The one session the pretend Gateway keeps, as the real one does."""
+
+class PretendGateway:
+    """The state of the pretend Gateway, for a test to look at or change."""
 
     def __init__(self) -> None:
         self.logins = 0
         self.token = None
+        self.projects = []
+        self.hide_projects_from_the_list = False
+        self.client = None
+
+    def _is_logged_in(self, request: web.Request) -> bool:
+        return (request.headers.get("X-Items-User") == EMAIL
+                and request.headers.get("X-Items-Token") == self.token)
 
     async def login(self, request: web.Request) -> web.Response:
         body = await request.json()
@@ -45,21 +66,46 @@ class _Sessions:
         self.token = f"token-{self.logins}"
         return web.json_response({"status": 1, "token": self.token})
 
-    async def projects(self, request: web.Request) -> web.Response:
-        same_person = request.headers.get("X-Items-User") == EMAIL
-        same_token = request.headers.get("X-Items-Token") == self.token
-        if not (same_person and same_token):
+    async def list_projects(self, request: web.Request) -> web.Response:
+        if not self._is_logged_in(request):
             return web.json_response({"error": "Unauthorised"}, status=401)
-        return web.json_response({"projects": []})
+        shown = [] if self.hide_projects_from_the_list else self.projects
+        return web.json_response({"projects": shown})
+
+    async def add_project(self, request: web.Request) -> web.Response:
+        if not self._is_logged_in(request):
+            return web.json_response({"error": "Unauthorised"}, status=401)
+        body = await request.json()
+        if any(project["name"] == body["name"] for project in self.projects):
+            return web.json_response(
+                {"status": 0, "error": "Project name already exists"},
+                status=400)
+        self.projects.append({"id": len(self.projects) + 10,
+                              "name": body["name"]})
+        return web.json_response({"status": 1})
 
 
 @pytest.fixture
-async def gateway():
-    """A client for the pretend Gateway."""
-    sessions = _Sessions()
+async def pretend():
+    """The pretend Gateway, running, with a client for it in ``.client``."""
+    state = PretendGateway()
     app = web.Application()
-    app.add_routes([web.post("/web/sessions", sessions.login),
-                    web.get("/web/projects", sessions.projects)])
+    app.add_routes([web.post("/web/sessions", state.login),
+                    web.get("/web/projects", state.list_projects),
+                    web.post("/web/projects", state.add_project)])
     async with TestServer(app) as server:
         async with ApiClient(str(server.make_url("/"))) as client:
-            yield client
+            state.client = client
+            yield state
+
+
+@pytest.fixture
+def gateway(pretend):
+    """A client for the pretend Gateway."""
+    return pretend.client
+
+
+@pytest.fixture
+async def admin(gateway) -> LoggedIn:
+    """The one person the pretend Gateway knows, logged in."""
+    return await log_in(gateway, EMAIL, PASSWORD)
