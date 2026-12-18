@@ -10,7 +10,7 @@ on its own, these prove the services work *together*.
 | Path | What |
 |---|---|
 | `api_core/` | A small, **generic** library: send a request, check the reply. It knows nothing about ITEMS and **never imports from `items`**. |
-| `items_helpers/` | The ITEMS-specific layer between the library and the tests: settings from the environment, logging in, and builders that make test data (projects, roles, users, membership; sections and test cases follow). Black-box too: it sends literal URLs and bodies and **never imports from `items`**. |
+| `items_helpers/` | The ITEMS-specific layer between the library and the tests: settings from the environment, logging in, and builders that make test data (projects, roles, users, membership, sections and test cases). Black-box too: it sends literal URLs and bodies and **never imports from `items`**. |
 | `tests/core/` | Tests of `api_core` itself. They run against a tiny local server, so they need no ITEMS stack. |
 | `tests/helpers/` | Tests of `items_helpers`. They run against a tiny pretend Gateway, so they need no ITEMS stack either. |
 | `tests/stack/` | Tests that need a running stack (marked `stack`). This is where the ITEMS tests live: what each route should do. Its `conftest.py` provides the fixtures below. |
@@ -112,11 +112,35 @@ async def test_a_reader_cannot_add_a_section(gateway, admin_session):
 | `add_member(gateway, admin, user, project, role=None)` | A membership, with a role or without one. |
 | `create_member(gateway, admin, project, role=None)` | A user who is a member, in one line. |
 | `log_in_as(gateway, user)` | The user logged in, ready to send as. |
+| `create_section(gateway, admin, project, name=, parent=)` | One section, at the top level or inside another. A section's name only has to be unique among its siblings. |
+| `create_sections(gateway, admin, project, tree)` | A whole tree of sections, parents first, returned by path (see below). |
+| `create_case(gateway, admin, project, section=None, name=, description=)` | A test case, in a section or at the top level. |
+
+A project with sections A > B > C and a test case in C is three short lines:
+
+```python
+project = await create_project(gateway, admin_session)
+sections = await create_sections(gateway, admin_session, project,
+                                 {"A": {"B": {"C": {}}}})
+case = await create_case(gateway, admin_session, project, sections["A/B/C"])
+```
+
+`create_sections` takes a nested mapping (`{"A": {"B": {}, "C": {}}, "D": {}}`
+makes A with B and C inside it, and D) and returns every section by its path:
+`sections["A/B"]`. A section name cannot contain `/`, which separates the parts
+of a path. The records returned are `Section(id, name, parent_id)` and
+`Case(id, name, section_id)`; `section_id` is `None` at the top level.
 
 Pass `name=` to choose a name, but a fixed name works **once**: the next run
 meets the first run's data. Leave it out unless the name is the point.
 Nothing is cleaned up afterwards: a test database is for testing, and a
 throwaway stack is simply thrown away.
+
+**If a test fails with `500` and "CMS service unavailable" (or "Identity
+service unavailable")**, the Gateway gave up waiting for that service: it waits
+2 seconds, and a write to the database can take longer when the machine is
+busy. It is the machine, not the test, so run it again. If it keeps happening,
+the machine or its disk is too slow for the stack to be tested on.
 
 **One session per person.** The Gateway keeps one session per email address,
 and logging in again ends the earlier one. That is why `admin_session` logs in
