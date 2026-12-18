@@ -89,6 +89,12 @@ prove each service alone, these prove the services work together.
   ends the earlier one. So a test logs in for itself (the `admin_session`
   fixture does this for every test that asks) instead of sharing a login that
   another test could end.
+- `automation/tests/stack/test_permission_matrix.py` sends every test case and
+  section route as every kind of caller and checks who is let in. **When you add
+  or change a test case or section route, add or change its `Route` entry in
+  that file** (the permission it needs, and what it needs made first). The two
+  tables in it are written by hand on purpose, so that attaching the wrong
+  permission to a route makes the test fail.
 - Tests and fixtures are `async def` under `pytest-asyncio`. Tests that need a
   stack are marked `stack` and left out of a plain run; run them with
   `pytest -m stack` and `ITEMS_ADMIN_PASSWORD` set. Full instructions are in

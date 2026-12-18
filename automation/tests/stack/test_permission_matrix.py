@@ -127,7 +127,7 @@ Prepare = Callable[[ApiClient, LoggedIn, Project], Awaitable[Things]]
 Send = Callable[[ApiClient, dict, Project, Things], Awaitable[Reply]]
 
 
-async def nothing(gateway, admin, project) -> Things:
+async def nothing(_gateway, _admin, _project) -> Things:
     """For a route that needs nothing made first."""
     return Things()
 
