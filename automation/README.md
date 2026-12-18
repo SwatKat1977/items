@@ -115,6 +115,7 @@ async def test_a_reader_cannot_add_a_section(gateway, admin_session):
 | `create_section(gateway, admin, project, name=, parent=)` | One section, at the top level or inside another. A section's name only has to be unique among its siblings. |
 | `create_sections(gateway, admin, project, tree)` | A whole tree of sections, parents first, returned by path (see below). |
 | `create_case(gateway, admin, project, section=None, name=, description=)` | A test case, in a section or at the top level. |
+| `read_content(gateway, who, project)` | Not a builder: reads every section and test case in a project back, sorted, as `{"sections": [...], "cases": [...]}`. Read before and after a request to check that it changed nothing (or changed what it should). |
 
 A project with sections A > B > C and a test case in C is three short lines:
 
@@ -156,3 +157,34 @@ person a test is about, once, and use that for the test.
   (`expect_no_response(reply)` checks for it).
 - Tests and fixtures are `async def`; they share one event loop and one HTTP
   session for the whole run (see `pytest.ini`).
+
+## The permission matrix
+
+`tests/stack/test_permission_matrix.py` sends every test case and section route
+as every kind of caller (no permissions, Read, Read + Add/Modify, Read +
+Add/Modify + Delete, Read + Delete without Add/Modify, a member with no role,
+someone who is not a member, and the administrator) and checks the answer. Two tables at the top of the file are the
+whole of what is expected, written out by hand and not worked out from the
+services:
+
+| Table | Says |
+|---|---|
+| `ROUTES` | Which permission each route needs (Read, Add/Modify or Delete). |
+| `HELD` | Which permissions each kind of caller has. |
+
+A caller who holds what a route needs must be let in; any other must get a 403.
+So if someone attaches the wrong permission to a route, or a role grants more or
+less than it should, a pairing changes its answer and the test fails. Each
+request also reads the project's content before and after: a refused request
+must change nothing.
+
+- **Being let in is not always a 200.** Deleting a section that holds test cases,
+  without `cascade=true`, passes the permission check and is then refused by CMS
+  with a 409. That route's `Route` entry says `allowed=409`, and it must change
+  nothing either.
+- **To cover a new route**, add a `Route` to `ROUTES` with the permission it
+  needs, what it needs made first (`prepare`) and the request (`send`). It is
+  then tried by every kind of caller.
+- **Each test makes what it works on**, so none depends on another. The people
+  and the project are made once for the file, so the whole matrix takes about a
+  minute.

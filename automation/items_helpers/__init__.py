@@ -23,7 +23,8 @@ anything from ``items``.
 from .builders import (
     Project, Role, User, add_member, create_member, create_project,
     create_role, create_user, log_in_as)
-from .content import Case, Section, create_case, create_section, create_sections
+from .content import (
+    Case, Section, create_case, create_section, create_sections, read_content)
 from .login import LoggedIn, log_in
 from .names import unique_email, unique_name, unique_password
 from .settings import Settings, load_settings
@@ -32,4 +33,5 @@ __all__ = ["Case", "LoggedIn", "Project", "Role", "Section", "Settings",
            "User", "add_member", "create_case", "create_member",
            "create_project", "create_role", "create_section",
            "create_sections", "create_user", "load_settings", "log_in",
-           "log_in_as", "unique_email", "unique_name", "unique_password"]
+           "log_in_as", "read_content", "unique_email", "unique_name",
+           "unique_password"]
