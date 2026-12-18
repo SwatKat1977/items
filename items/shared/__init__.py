@@ -21,7 +21,7 @@ MINOR = 6
 PATCH = 0
 
 # e.g. "alpha", "beta", "rc1", or None
-PRE_RELEASE = "a1"
+PRE_RELEASE = "alpha1"
 
 # Version tuple for comparisons
 VERSION = (MAJOR, MINOR, PATCH, PRE_RELEASE)
