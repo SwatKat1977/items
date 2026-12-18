@@ -162,8 +162,8 @@ person a test is about, once, and use that for the test.
 
 `tests/stack/test_permission_matrix.py` sends every test case and section route
 as every kind of caller (no permissions, Read, Read + Add/Modify, Read +
-Add/Modify + Delete, a member with no role, someone who is not a member, and the
-administrator) and checks the answer. Two tables at the top of the file are the
+Add/Modify + Delete, Read + Delete without Add/Modify, a member with no role,
+someone who is not a member, and the administrator) and checks the answer. Two tables at the top of the file are the
 whole of what is expected, written out by hand and not worked out from the
 services:
 

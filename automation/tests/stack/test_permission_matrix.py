@@ -59,20 +59,23 @@ DELETE = "delete"
 FORBIDDEN = 403
 ADMINISTRATOR = "administrator"
 
-# Who has what. The first four are members with a role that grants exactly
-# this; the next two are people the project does not give any role to; the
-# administrator is let in by Identity without a role.
+# Who has what. The first five are members with a role that grants exactly
+# this (Read + Delete, without Add/Modify, is there to show that neither
+# permission stands in for the other); the next two are people the project does
+# not give any role to; the administrator is let in by Identity without a
+# role.
 HELD: dict[str, frozenset[str]] = {
     "no-permissions": frozenset(),
     "read": frozenset({READ}),
     "read+add-modify": frozenset({READ, ADD_MODIFY}),
     "read+add-modify+delete": frozenset({READ, ADD_MODIFY, DELETE}),
+    "read+delete": frozenset({READ, DELETE}),
     "member-without-a-role": frozenset(),
     "not-a-member": frozenset(),
     ADMINISTRATOR: frozenset({READ, ADD_MODIFY, DELETE}),
 }
 ROLED = ("no-permissions", "read", "read+add-modify",
-         "read+add-modify+delete")
+         "read+add-modify+delete", "read+delete")
 
 
 # ---------------------------------------------------------------------------
