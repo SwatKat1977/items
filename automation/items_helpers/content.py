@@ -148,3 +148,30 @@ async def create_case(gateway: ApiClient, admin: LoggedIn, project: Project,
     expect_status(reply, 200)
     return Case(id=expect_json(reply, "testcase_id"), name=name,
                 section_id=section_id)
+
+
+async def read_content(gateway: ApiClient, who: LoggedIn,
+                       project: Project) -> dict:
+    """Read every section and test case in a project, as the Gateway lists them.
+
+    Use it to check that a request changed nothing, or changed what it should:
+    read before, send the request, read after, and compare. Both lists are
+    sorted by id, so two readings of the same data are equal.
+
+    Args:
+        gateway: A client for the Gateway.
+        who: Whoever is reading. They need the Read permission.
+        project: The project to read.
+
+    Returns:
+        ``{"sections": [...], "cases": [...]}``, each item as the Gateway
+        sent it.
+    """
+    reply = await gateway.get(f"web/{project.id}/testcases",
+                              headers=who.headers)
+    expect_status(reply, 200)
+    return {
+        "sections": sorted(expect_json(reply, "folders"),
+                           key=lambda item: item["id"]),
+        "cases": sorted(expect_json(reply, "test_cases"),
+                        key=lambda item: item["id"])}

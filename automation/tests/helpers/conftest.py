@@ -26,6 +26,8 @@ It does only what the helpers rely on:
   lists them.
 * ``POST /web/<project>/folders`` and ``/testcases`` answer with an id and
   keep what they were asked for, so a test can see the order and the parents.
+* ``GET /web/<project>/testcases`` lists what was made, in the shape the real
+  one uses (``folders`` and ``test_cases``), newest last.
 
 The builders that talk to Identity (roles, users, membership) are checked
 against a real stack instead: a pretend Identity would only repeat what the
@@ -105,6 +107,23 @@ class PretendGateway:
         return web.json_response({"testcase_id": 200 + len(self.testcases)})
 
 
+    async def list_content(self, request: web.Request) -> web.Response:
+        if not self._is_logged_in(request):
+            return web.json_response({"error": "Unauthorised"}, status=401)
+        project_id = int(request.match_info["project"])
+        # Ids are handed out as 101, 102... and 201, 202... in the order the
+        # requests came in, whatever their project.
+        folders = [{"id": 101 + index, "name": asked["name"],
+                    "parent_id": asked["parent_id"]}
+                   for index, asked in enumerate(self.folders)
+                   if asked["project_id"] == project_id]
+        cases = [{"id": 201 + index, "folder_id": asked["folder_id"],
+                  "name": asked["name"]}
+                 for index, asked in enumerate(self.testcases)
+                 if asked["project_id"] == project_id]
+        return web.json_response({"folders": folders, "test_cases": cases})
+
+
 @pytest.fixture
 async def pretend():
     """The pretend Gateway, running, with a client for it in ``.client``."""
@@ -114,7 +133,8 @@ async def pretend():
                     web.get("/web/projects", state.list_projects),
                     web.post("/web/projects", state.add_project),
                     web.post("/web/{project}/folders", state.add_folder),
-                    web.post("/web/{project}/testcases", state.add_testcase)])
+                    web.post("/web/{project}/testcases", state.add_testcase),
+                    web.get("/web/{project}/testcases", state.list_content)])
     async with TestServer(app) as server:
         async with ApiClient(str(server.make_url("/"))) as client:
             state.client = client
