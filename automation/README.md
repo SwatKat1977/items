@@ -188,3 +188,25 @@ must change nothing.
 - **Each test makes what it works on**, so none depends on another. The people
   and the project are made once for the file, so the whole matrix takes about a
   minute.
+
+## Changes apply on the next request
+
+`tests/stack/test_revocation.py` proves the Gateway keeps no copy of anyone's
+permissions: it asks Identity on every request, so an administrator's change
+applies straight away, with no logout. Each test logs one person in **once** and
+keeps using that same token while the administrator changes things around them:
+
+| The administrator... | The member's next write | Their next read |
+|---|---|---|
+| moves them to a read-only role, then back | refused (403), then allowed | allowed throughout |
+| changes what their role grants, then back | refused (403), then allowed | allowed throughout |
+| removes them from the project, then adds them back | refused (403), then allowed | refused (403), then allowed |
+| deactivates them, then reactivates them | refused (**401**) | refused (**401**) |
+
+Each step checks the answer **and** the data: a refused write must leave the
+content as it was, and an allowed one must really be there.
+
+Deactivating is different, by design: it ends the person's session, so the same
+token is answered 401 ("who are you?") and not 403 ("not allowed"), and signing
+in again is refused. Reactivating them does not bring the old token back; they
+sign in again for a new one.
